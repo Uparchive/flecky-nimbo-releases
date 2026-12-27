@@ -1,0 +1,12 @@
+name: Sincronizar release do Flecky
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+jobs:
+  release:
+    if: github.event.release.prerelease == false && github.event.release.draft == false
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Release estável publicada; atualizar central do GitHub Pages."

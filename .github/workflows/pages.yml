@@ -1,0 +1,61 @@
+name: Publicar central de downloads
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Sincronizar release do Flecky"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: flecky-pages
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/configure-pages@v5
+      - name: Preparar versão pública e verificar APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p site/apk
+          cp index.html style.css app.js *.webp site/
+          gh api repos/"$GITHUB_REPOSITORY"/releases/latest > /tmp/flecky-release.json
+          python3 - <<'PY'
+          import json,re,pathlib
+          d=json.load(open('/tmp/flecky-release.json'))
+          tag=d['tag_name']
+          assert re.fullmatch(r'v\d+\.\d+\.\d+(?:\.\d+)?',tag)
+          assert not d['draft'] and not d['prerelease']
+          name=f'Flecky_Nimbo_O_Multiverso_{tag}.apk'
+          a=next(a for a in d['assets'] if a['name']==name and a['state']=='uploaded')
+          assert a['size']>0 and re.fullmatch(r'sha256:[0-9a-f]{64}',a['digest'])
+          pathlib.Path('/tmp/flecky-asset').write_text(name+'\n'+tag+'\n'+a['digest'][7:]+'\n'+str(a['size'])+'\n')
+          pathlib.Path('site/release.json').write_text(json.dumps({'tag_name':tag,'published_at':d['published_at'],'body':d['body'],'draft':False,'prerelease':False,'assets':[{'name':name,'state':'uploaded','size':a['size'],'digest':a['digest'],'browser_download_url':a['browser_download_url']}]},ensure_ascii=False))
+          PY
+          mapfile -t meta < /tmp/flecky-asset
+          gh release download "${meta[1]}" --repo "$GITHUB_REPOSITORY" --pattern "${meta[0]}" --dir site/apk
+          test "$(stat -c %s "site/apk/${meta[0]}")" = "${meta[3]}"
+          echo "${meta[2]}  site/apk/${meta[0]}" | sha256sum -c -
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
