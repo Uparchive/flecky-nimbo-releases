@@ -55,7 +55,8 @@ jobs:
           import json,re,pathlib
           m=json.load(open('elite-release.json'))
           assert re.fullmatch(r'v\d+\.\d+\.\d+-elite',m['tag'])
-          assert re.fullmatch(r'Flecky_Nimbo_Elite_v\d+\.\d+\.\d+_Migracao\.apk',m['name'])
+          assert re.fullmatch(r'Flecky_Nimbo_Elite_v\d+\.\d+\.\d+_[A-Za-z0-9]+\.apk',m['name'])
+          assert m['name'].startswith('Flecky_Nimbo_Elite_'+m['tag'].removesuffix('-elite')+'_')
           assert re.fullmatch(r'[0-9a-f]{64}',m['sha256']) and isinstance(m['size'],int) and m['size']>0
           pathlib.Path('/tmp/elite-asset').write_text(m['tag']+'\n'+m['name']+'\n'+m['sha256']+'\n'+str(m['size'])+'\n')
           PY
