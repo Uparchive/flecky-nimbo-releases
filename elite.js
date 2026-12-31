@@ -7,7 +7,8 @@
  let meta=null, active=null, objectUrl=null;
  const fmt=n=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1,minimumFractionDigits:1}).format(n/1000000);
  const valid=m=>m && /^v\d+\.\d+\.\d+-elite$/.test(m.tag) &&
-  /^Flecky_Nimbo_Elite_v\d+\.\d+\.\d+_Migracao\.apk$/.test(m.name) &&
+  /^Flecky_Nimbo_Elite_v\d+\.\d+\.\d+_[A-Za-z0-9]+\.apk$/.test(m.name) &&
+  m.name.startsWith('Flecky_Nimbo_Elite_'+m.tag.replace('-elite','')+'_') &&
   Number.isSafeInteger(m.size) && m.size>0 && /^[0-9a-f]{64}$/.test(m.sha256) &&
   m.url===base+'/releases/download/'+m.tag+'/'+m.name &&
   m.release===base+'/releases/tag/'+m.tag;
