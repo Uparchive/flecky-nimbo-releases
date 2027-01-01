@@ -29,7 +29,17 @@ jobs:
           set -euo pipefail
           mkdir -p site/apk
           cp index.html style.css app.js elite.js elite-release.json *.webp site/
-          gh api repos/"$GITHUB_REPOSITORY"/releases/latest > /tmp/flecky-release.json
+          # Keep the legacy channel separate from the parallel Elite edition.
+          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" > /tmp/flecky-releases.json
+          python3 - <<'PYLEGACY'
+          import json,re
+          pages=json.load(open('/tmp/flecky-releases.json'))
+          releases=[r for page in pages for r in page if not r['draft'] and not r['prerelease'] and re.fullmatch(r'v\d+\.\d+\.\d+(?:\.\d+)?',r['tag_name'])]
+          releases=[r for r in releases if any(a['name']=='Flecky_Nimbo_O_Multiverso_'+r['tag_name']+'.apk' and a['state']=='uploaded' for a in r['assets'])]
+          assert releases, 'Nenhuma versão estável do canal anterior'
+          latest=max(releases,key=lambda r:r['published_at'])
+          json.dump(latest,open('/tmp/flecky-release.json','w'),ensure_ascii=False)
+          PYLEGACY
           python3 - <<'PY'
           import json,re,pathlib
           d=json.load(open('/tmp/flecky-release.json'))
